@@ -26,10 +26,12 @@ const { rootShell } = require('./rootcmd')
 // 300 dpi input keeps text sharp at a quarter of 600 dpi's work on the box.
 const RES = 300
 const DIM = '2480x3508' // A4 at 300 dpi
+const BW_RES = 600
+const BW_DIM = '4960x7016' // A4 at 600 dpi
 // After the last byte is accepted the printer still finishes what it holds
 // in its buffer (an inkjet takes data only as fast as it prints)
-const TAIL_SECONDS = 15
-const TAIL_SECONDS_PER_SHEET = 2 // buffered pages, counted up to 5
+const TAIL_SECONDS = 6 // measured: an inkjet takes the last byte as it finishes the page
+const TAIL_SECONDS_PER_SHEET = 1 // buffered pages, counted up to 5
 
 /** Run a command; resolve { code, stdout, stderr }. Never rejects on exit code. */
 function run(cmd, args, { input, timeoutMs = 60000 } = {}) {
@@ -115,10 +117,16 @@ class GutenprintUsbPrinter {
     const args = [
       '-q', '-dBATCH', '-dSAFER', '-dNOPAUSE', '-dQUIET',
       '-sstdout=%stderr', // keep PostScript chatter out of the raster stream
-      `-sDEVICE=${colour ? 'ppmraw' : 'pgmraw'}`, `-r${RES}`, `-g${DIM}`,
       '-sPAPERSIZE=a4', '-dFIXEDMEDIA', '-dPDFFitPage',
-      '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4',
     ]
+    if (colour) {
+      args.push('-sDEVICE=ppmraw', `-r${RES}`, `-g${DIM}`, '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4')
+    } else {
+      // B&W: drawn at the printer's own 600 dpi, without edge smoothing, so
+      // text prints sharp and black (300 dpi upscaled + smoothing gave soft,
+      // grey-dotted edges). Same speed on the TX3: ~6-8 s per page either way.
+      args.push('-sDEVICE=pgmraw', `-r${BW_RES}`, `-g${BW_DIM}`)
+    }
     if (job.pages_to_print && job.pages_to_print !== 'all') {
       if (!/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(job.pages_to_print)) {
         throw new PrinterError('INVALID_PAGE_RANGE', `Invalid page range "${job.pages_to_print}"`)
