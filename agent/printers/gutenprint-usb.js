@@ -141,10 +141,12 @@ class GutenprintUsbPrinter {
       let gsArgs
       try { gsArgs = this.gsArgs(pdfPath, job) } catch (err) { return reject(err) }
       const gpArgs = ['-d', this.driver, '-m', job.color_mode === 'colour' ? 'Color' : 'BW', '-s', 'A4', '-t', 'Plain']
-      // Colour at 300x300 dpi: ~4x less dithering and ~5x less data than
-      // 600 dpi (a colour photo: 35 s → ~10 s on the RK3568), fine on an
-      // inkjet. B&W stays at the driver's 600 dpi for crisp text.
-      const colourRes = process.env.GUTENPRINT_COLOUR_RES ?? '300x300dpi'
+      // Colour uses the driver's standard 600 dpi mode. Its 300x300dpi mode
+      // is ~4x faster but, for the G1000/G2000 family, carries the PIXMA
+      // iP8500's special ink settings (MODE_FLAG_IP8500 in Gutenprint's
+      // canon-modes.h) — a G2010 then printed photos with a magenta cast.
+      // GUTENPRINT_COLOUR_RES=300x300dpi re-enables it for testing.
+      const colourRes = process.env.GUTENPRINT_COLOUR_RES || ''
       if (job.color_mode === 'colour' && colourRes) gpArgs.push('-r', colourRes)
 
       const gs = spawn(this.gs, gsArgs, { stdio: ['ignore', 'pipe', 'pipe'] })

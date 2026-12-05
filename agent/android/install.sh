@@ -55,7 +55,12 @@ step 2 "Installing Node.js and Ghostscript (a few minutes on first setup)"
 NEED=""
 [ -x $PREFIX/bin/node ] && as_termux "node --version" >/dev/null 2>&1 || NEED="$NEED nodejs-lts"
 [ -x $PREFIX/bin/gs ] || NEED="$NEED ghostscript"
-[ -x $PREFIX/bin/adb ] || NEED="$NEED android-tools"
+# adb is only for boxes where apps may not use su (the boot script then goes
+# through the box's own ADB). Where Termux can run su itself (e.g. TX3) it
+# isn't needed — and there the Termux user started via su has no network.
+if ! as_termux "[ -x /system/bin/su ] && /system/bin/su -c true" >/dev/null 2>&1; then
+  [ -x $PREFIX/bin/adb ] || NEED="$NEED android-tools"
+fi
 if [ -n "$NEED" ]; then
   as_termux "apt-get update -q" >/dev/null 2>&1 || fail "no internet for package download (check the box's Wi-Fi)"
   # Full upgrade first: new packages need the current base libraries
@@ -145,6 +150,8 @@ fi
 pkill -f "node agent.js" 2>/dev/null
 sleep 2
 am task lock stop >/dev/null 2>&1
+# A finished setup always ends locked, even if staff had unlocked the box
+rm -f /data/vaultprint-kiosk/maintenance
 PAGE_HOST=$(echo "$KIOSK_API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
 sh $VP/agent/android/kiosk.sh setup "$PAGE_HOST/kiosk/$KIOSK_ID?key=$KIOSK_API_KEY" >/dev/null 2>&1 \
   || fail "could not set up the kiosk screen"

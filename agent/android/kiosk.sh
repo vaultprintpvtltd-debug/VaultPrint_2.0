@@ -31,6 +31,10 @@
 # Android's own tools first: run from the agent (Termux PATH) a bare `am`
 # would be Termux's am, which can't list or pin tasks
 export PATH=/system/bin:/system/xbin:$PATH
+# ...and with Android's own libraries: the agent's LD_LIBRARY_PATH (Termux's
+# lib dir) makes system tools on older Android (TX3, Android 9) load the
+# wrong libraries and fail ("CANNOT LINK EXECUTABLE cmd")
+unset LD_LIBRARY_PATH LD_PRELOAD
 
 STATE=/data/vaultprint-kiosk
 CHROME=com.android.chrome
@@ -157,7 +161,13 @@ case "$1" in
     [ -n "$(find $STATE -name maintenance -mmin +30 2>/dev/null)" ] && rm -f $STATE/maintenance
     [ -f $STATE/maintenance ] && exit 0
     [ -f $STATE/url ] || exit 0
-    if [ "$(lock_mode)" = "NONE" ]; then
+    MODE=$(lock_mode)
+    if [ -z "$MODE" ]; then
+      # Never stay silent: an unreadable state used to leave the kiosk unlocked
+      echo "cannot read the lock state (dumpsys failed)"
+      exit 1
+    fi
+    if [ "$MODE" = "NONE" ]; then
       do_lock
     else
       # Still pinned, but the bars can come back on their own (this ROM's
