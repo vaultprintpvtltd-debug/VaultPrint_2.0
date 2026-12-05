@@ -150,6 +150,13 @@ class GutenprintUsbPrinter {
       // GUTENPRINT_COLOUR_RES=300x300dpi re-enables it for testing.
       const colourRes = process.env.GUTENPRINT_COLOUR_RES || ''
       if (job.color_mode === 'colour' && colourRes) gpArgs.push('-r', colourRes)
+      // B&W uses the driver's 300x300dpi mode. At 600 dpi a dense page (full
+      // page of text, a photo) is ~3.5x more data than the G2010 can take in
+      // while printing: it ejected mid-page and continued on 3-4 sheets.
+      // 300 dpi printed the same page whole on one sheet (black ink only, so
+      // that mode's colour-ink quirk doesn't apply). GUTENPRINT_BW_RES to change.
+      const bwRes = process.env.GUTENPRINT_BW_RES ?? '300x300dpi'
+      if (job.color_mode !== 'colour' && bwRes) gpArgs.push('-r', bwRes)
 
       const gs = spawn(this.gs, gsArgs, { stdio: ['ignore', 'pipe', 'pipe'] })
       const gp = spawn(path.join(this.binDir, 'vp-gutenprint'), gpArgs, { stdio: ['pipe', 'pipe', 'pipe'] })
